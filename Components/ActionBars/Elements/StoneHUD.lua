@@ -61,11 +61,11 @@ HUD.UpdateSocketPositions = function(self)
 		else
 			socket:SetPoint("TOPLEFT", orb, "TOP", 83 + RightDockOffset(), 105 + RightDockY())
 		end
-		socket:SetShown(self:IsActive())
+		socket:SetShown(self:IsActive() and not ns.API.IsGamepadUIEnabled())
 	end
 	local front = player.Health.StoneSocketFront
 	if front then
-		local active = ns.db.global.orbs.style == "stone-and-bronze"
+		local active = ns.db.global.orbs.style == "stone-and-bronze" and not ns.API.IsGamepadUIEnabled()
 		if active then front:SetTexture(GetMedia("arahort-stone/utility-frame-front", "png")) end
 		front:SetShown(active)
 	end
@@ -258,6 +258,12 @@ HUD.Refresh = function(self)
 	if self.refreshing or not self.worldReady or not ns.db then return end
 	self.refreshing = true
 	self.pending = nil
+	if ns.API.IsGamepadUIEnabled() then
+		self:UpdateSocketPositions()
+		self.refreshing = nil
+		return
+	end
+	self:UpdateSocketPositions()
 	local actionBars = ns:GetModule("ActionBars", true)
 	local menu = actionBars and actionBars:GetModule("MicroMenu", true)
 	local bars = actionBars and actionBars:GetModule("Bars", true)

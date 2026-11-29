@@ -1,6 +1,6 @@
 # Testing Diabolic UI Forever
 
-This guide covers public release **6.6.6-r9** on **WoW Forever 1.60.1 (71037), Interface 16001**. Test in the Forever client. Compatibility with another client or build is not implied.
+This guide covers public release **6.6.6-r10** on **WoW Forever 1.60.1 (71139), Interface 16001**. Test in the Forever client. Compatibility with another client or build is not implied.
 
 ## Before testing
 
@@ -28,7 +28,8 @@ Saved settings normally live at `_forever_/WTF/Account/<account>/SavedVariables/
 | Auras | Apply/remove auras and check duration/count updates. Change target aura size independently of frame scale. The custom player-debuff frame is currently disabled. |
 | Castbar | Normal casts, channels, cancellation and interruption. Move it in Edit Mode; exit while casting and confirm progress/time remain correct. |
 | Minimap | Coordinates, tracking, mail and native group-finder clicks after layout changes. Switch all seven themes while the queue eye is visible; check the yellow iris, matching metal border and pulse. Legacy/Diablo 2 retain their original appearance. |
-| XP arc | Hover/leave the minimap; gain XP/rested XP; change minimap scale, thickness and transparency live. Check end caps, brass rails and 0%/100% transparency. |
+| XP arc | Immediately after login and reload, confirm the replaced native XP bar stays hidden without visiting Edit Mode. Hover/leave the minimap; gain XP/rested XP; change minimap scale, thickness and transparency live. Check end caps, brass rails and 0%/100% transparency. |
+| Gamepad | Select Blizzard's gamepad HUD, then return to keyboard/mouse with 1–3 saved rows. Confirm custom bars, panel/menu/bag controls are hidden only in gamepad mode and saved bindings remain intact. Test Blizzard/Chains/Bones independently of all seven UI themes; inspect native glyphs, button shapes, focus, pressing, selected state, cooldowns, pet/forms and Edit Mode. Check closed corners, clipped glow and suspended tooltip following. Change button themes, close Settings and confirm no SetPreferredGamepadInteractTarget blocked-action error; repeat around combat and record any recurrence. |
 | Other bars | Confirm reputation and other native status bars remain available; the replaced XP presentation should not leave an extra movable region. |
 | Menus | Hover the toggle, open/close the custom MicroMenu, then enter/leave combat; check native button clicks and the backpack's circular hover art. |
 | Edit Mode | Select, drag, reset and reopen supported elements. Verify shared labels, settings and positions without secret-coordinate errors. |

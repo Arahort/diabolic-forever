@@ -142,6 +142,9 @@ local defaults = {
 		}
 	},
 	global = {
+		gamepad = {
+			buttonStyle = "blizzard"
+		},
 		actionbars = {
 			sidePanelToggleAlpha = 0.5
 		},
@@ -320,6 +323,10 @@ local SanitizeSettings = function(db)
 		db.global.orbs.style = db.global.orbs.useD2RStyle and "diablo2" or "legacy"
 	end
 	db.global.orbs.useD2RStyle = db.global.orbs.style ~= "legacy"
+	local gamepadStyle = db.global.gamepad.buttonStyle
+	if gamepadStyle ~= "blizzard" and gamepadStyle ~= "chains" and gamepadStyle ~= "bones" then
+		db.global.gamepad.buttonStyle = defaults.global.gamepad.buttonStyle
+	end
 	local numBars = db.char.actionbars.numBars
 	if (numBars) then
 		db.char.actionbars.numBars = nil

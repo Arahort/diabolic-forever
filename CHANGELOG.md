@@ -1,5 +1,30 @@
 # Diabolic UI Forever changelog
 
+## [6.6.6-r10] - 2026-11-29
+
+Release for **WoW Forever 1.60.1 (71139), Interface 16001**.
+
+### Added
+
+- Added support for Blizzard's native gamepad HUD. Selecting that HUD hides DiabolicUI's main and side action bars, panel toggles, bag controls and custom MicroMenu, while retaining the orbs and sculptures.
+- Added a localized Gamepad category before Experimental in all 12 languages, with an independent button-theme selector: Default (Blizzard), Chains and Bones. Blizzard is the default.
+- Added separate circular and rounded-square button artwork for normal, focus, pressed and selected states. Native glyphs, action icons, cooldowns, input bindings and button geometry remain managed by Blizzard.
+- Added theme-matched closed decorative corners in gamepad mode, with vertical metal edges and clipped amber glow across all seven UI themes.
+
+### Fixed
+
+- Prevented the old side-panel buttons from reappearing in gamepad mode, including around Edit Mode.
+- Suppressed DiabolicUI's cursor-following tooltip placement in the gamepad HUD; keyboard/mouse mode retains the saved tooltip behavior.
+- Fixed a startup ordering issue that could leave the native XP bar visible until entering and leaving Edit Mode. Refresh now follows native bar initialization and supports late loading.
+- Deferred decorative button updates outside Blizzard's native gamepad focus callback chain, addressing the reported SetPreferredGamepadInteractTarget blocked-action path without replacing the protected function.
+
+### Validation and limitations
+
+- Checked Lua 5.1 syntax, loaded XML/TOC references, locale coverage, gamepad/mouse transitions, saved binding preservation, native shape/focus cycles and combat deferral.
+- Reproduced the XP startup race in controlled checks using native manager methods and verified suppression, late loading and restoration without hiding reputation or pet XP bars.
+- Reviewed corner materials and glow masks for all seven themes. Gamepad layout, glyphs and decorative corners received iterative in-client visual review.
+- The latest deferred gamepad-focus change still needs in-client confirmation. Further controller, combat and class-transition testing remains ongoing; controlled checks do not establish taint-free operation.
+
 ## [6.6.6-r9] - 2026-11-22
 
 Hotfix for **WoW Forever 1.60.1 (71037), Interface 16001**.

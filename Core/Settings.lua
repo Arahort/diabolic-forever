@@ -58,6 +58,8 @@ local function OnSettingChanged(_, setting, value)
 		ns.callbacks:Fire("MicroMenu_Settings_Updated")
 	elseif variable:match("^global_bagbutton_") then
 		ns.callbacks:Fire("BagButton_Settings_Updated")
+	elseif variable:match("^global_gamepad_") then
+		ns.callbacks:Fire("Gamepad_Style_Updated")
 	elseif variable:match("^global_experiments_") then
 		ns.callbacks:Fire("Experiments_Settings_Updated")
 	end
@@ -940,6 +942,22 @@ SettingsModule.OnInitialize = function(self)
 			end
 			Settings.SetOnValueChangedCallback("global_bagbutton_hideBagButton", OnBagButtonToggle)
 			CreateCheckbox(catOther, setting, L["HideBagButtonDesc"])
+		end
+		--------------------------------------------
+		-- Subcategory: Gamepad (Forever)
+		if ns.IsForever then
+			local catGamepad = Settings.RegisterVerticalLayoutSubcategory(category, "|A:gamepad-actionbar-circleslot-xbox-a-normal:14:14:0:0|a  " .. L["GamepadHeader"])
+			local setting = RegisterSetting(catGamepad, "buttonStyle", "global.gamepad", L["GamepadButtonStyle"], "blizzard", L["GamepadButtonStyleDesc"])
+			if setting and Settings.CreateDropdown then
+				local function GetOptions()
+					local container = Settings.CreateControlTextContainer()
+					container:Add("blizzard", L["GamepadStyleBlizzard"])
+					container:Add("chains", L["GamepadStyleChains"])
+					container:Add("bones", L["GamepadStyleBones"])
+					return container:GetData()
+				end
+				Settings.CreateDropdown(catGamepad, setting, GetOptions, L["GamepadButtonStyleDesc"])
+			end
 		end
 		--------------------------------------------
 		-- Subcategory: Experimental (Экспериментальный)

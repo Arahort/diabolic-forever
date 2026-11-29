@@ -35,6 +35,15 @@ ns.ActionBar = ActionBar
 ActionBar.CreateButton = function(self, id)
 
 	local button = ns.ActionButton:Create(id, self:GetName().."Button"..(#self.buttons + 1), self)
+	if ns.IsForever then
+		button:SetAttribute("OnStateChanged", [[
+			if self:GetParent():GetAttribute("diabolic-gamepad-hidden") then
+				self:SetAttribute("type", nil)
+				self:SetAttribute("typerelease", nil)
+				self:SetAttribute("pressAndHoldAction", false)
+			end
+		]])
+	end
 	for k = 1,18 do
 		button:SetState(k, "action", (k - 1) * 12 + id)
 	end
@@ -94,6 +103,7 @@ ActionBar.UpdateBindings = function(self)
 		return
 	end
 	ClearOverrideBindings(self)
+	if ns.API.IsGamepadUIEnabled() then return end
 	for id,button in ipairs(self.buttons) do
 		local bindingAction = button.keyBoundTarget
 		if (bindingAction) then
@@ -151,7 +161,7 @@ ActionBar.UpdateVisibilityDriver = function(self)
 	end
 
 	local visdriver
-	if (self.enabled) then
+	if (self.enabled and not ns.API.IsGamepadUIEnabled()) then
 		if (self.id == 1) then
 			visdriver = "[petbattle]hide;show"
 		else
@@ -196,8 +206,10 @@ ActionBar.Create = function(self, id, name, parent)
 	bar:SetID(id)
 	bar.id = id
 	bar.buttons = {}
+	if ns.IsForever then bar:SetAttribute("diabolic-gamepad-hidden", ns.API.IsGamepadUIEnabled()) end
 
 	bar:SetAttribute("UpdateVisibility", [[
+		if self:GetAttribute("diabolic-gamepad-hidden") then self:Hide(); return; end
 		local visibility = self:GetAttribute("visibility");
 		local userhidden = self:GetAttribute("userhidden");
 		if (visibility == "show") then

@@ -739,6 +739,10 @@ local function UpdateForeverTooltip(tooltip, settings)
 	OutwardAnchor()
 end
 local updateTooltip = function(tooltip, elapsed)
+	if ns.IsForever and ns.API.IsGamepadUIEnabled() then
+		RestoreCursorClamping(tooltip)
+		return
+	end
 	if not tooltip.update then return end
 	if not ns.db or not ns.db.char or not ns.db.char.tooltips then return end
 	if not ns.db.char.tooltips.enabled then return end
@@ -818,6 +822,10 @@ Tooltips.SetDefaultAnchor = function(self, tooltip, parent)
 	if (not tooltip) or (tooltip:IsForbidden()) then return end
 	-- WoW 12.0.0: Check if parent is also forbidden to avoid taint errors
 	if parent and type(parent.IsForbidden) == "function" and parent:IsForbidden() then return end
+	if ns.IsForever and ns.API.IsGamepadUIEnabled() then
+		RestoreCursorClamping(tooltip)
+		return
+	end
 	-- WoW 12.0.0: Skip map-related tooltips to avoid taint with POI/AreaPOI
 	if parent then
 		local parentName = parent:GetName()

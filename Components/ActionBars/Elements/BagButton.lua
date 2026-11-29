@@ -190,6 +190,15 @@ BagButton.SetupBagsBar = function(self)
 		return
 	end
 	self.__pendingSetup = nil
+	if ns.API.IsGamepadUIEnabled() then
+		self.__settingUpForever = true
+		if BagsBar then
+			BagsBar:SetParent(ns.Hider)
+			BagsBar:Hide()
+		end
+		self.__settingUpForever = nil
+		return
+	end
 	if ns.IsForever then
 		self.__settingUpForever = true
 		self:LayoutForeverBags()

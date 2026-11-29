@@ -57,6 +57,13 @@ MicroMenu.UpdateArtwork = function(self)
 	if stone then backdrop:SetBackdropColor(1, 1, 1, .9) else backdrop:SetBackdropColor(.05, .05, .05, .85) end
 end
 MicroMenu.ApplyEditModeState = function(self, editing)
+	if ns.API.IsGamepadUIEnabled() then
+		if self.bar then
+			self.bar.inEditMode = nil
+			if not InCombatLockdown() then self.bar:Hide() end
+		end
+		return
+	end
 	if ns.StoneHUD and ns.StoneHUD:IsActive() then
 		if self.bar then self.bar.inEditMode = nil end
 		ns.StoneHUD:RequestRefresh()
@@ -83,7 +90,7 @@ MicroMenu.ResizeButton = function(self, btn, targetSize)
 end
 
 MicroMenu.LayoutForeverMicroMenu = function(self)
-	if self.foreverMenuDisabled or self.__foreverLayoutUpdating or not self.bar or not self.nativeMenu then return end
+	if self.foreverMenuDisabled or self.gamepadSuspended or ns.API.IsGamepadUIEnabled() or self.__foreverLayoutUpdating or not self.bar or not self.nativeMenu then return end
 	if InCombatLockdown() then self.needsLayout = true; return end
 	self.__foreverLayoutUpdating = true
 	local native = self.nativeMenu
@@ -156,6 +163,7 @@ end
 
 MicroMenu.InitializeMicroMenu = function(self)
 	if (self.bar) then return end
+	if ns.API.IsGamepadUIEnabled() then self.gamepadInitializationPending = true; return end
 	if ns.IsForever and InCombatLockdown() then
 		-- PEW's deferred callback can run after combat lockdown has already begun.
 		-- Do not publish half-created controls with missing secure frame handles.
@@ -284,6 +292,7 @@ MicroMenu.InitializeMicroMenu = function(self)
 	-- Secure onclick - toggles menu visibility (works in combat)
 	-- Note: UpdateTexture is called via HookScript on bar OnShow/OnHide
 	toggle:SetAttribute("_onclick", [[
+		if self:GetAttribute("diabolic-gamepad-hidden") then return end
 		local bar = self:GetFrameRef("Bar")
 		if (bar:IsShown()) then
 			bar:Hide()
@@ -331,20 +340,21 @@ MicroMenu.InitializeMicroMenu = function(self)
 		if (not newstate) then
 			return
 		end
-		if (newstate == "hide") then
+		if (newstate == "hide" or self:GetAttribute("diabolic-gamepad-hidden")) then
 			self:Hide()
 			self:GetFrameRef("Bar"):Hide()
 		else
 			self:Show()
 		end
 	]])
-	RegisterStateDriver(toggle, ns.IsForever and "vis" or "state-vis", FOREVER_VISIBILITY)
+	RegisterStateDriver(toggle, ns.IsForever and "vis" or "state-vis", ns.API.IsGamepadUIEnabled() and "hide" or FOREVER_VISIBILITY)
 	-- Key binding integration: map the Bindings.xml key directly to the toggle button via C-level
 	local bindingOwner = CreateFrame("Frame")
 	self.bindingOwner = bindingOwner
 	local function UpdateMicroMenuBinding()
 		if (InCombatLockdown()) then return end
 		ClearOverrideBindings(bindingOwner)
+		if ns.API.IsGamepadUIEnabled() then return end
 		local key1, key2 = GetBindingKey("DIABOLICUI3_TOGGLE_MICRO_MENU")
 		local name = toggle:GetName()
 		if (key1) then SetOverrideBindingClick(bindingOwner, false, key1, name, "LeftButton") end
@@ -464,6 +474,7 @@ MicroMenu.InitializeMicroMenu = function(self)
 		toggle:SetPoint(posPoint, UIParent, posPoint, posX, posY)
 	end
 	if ns.StoneHUD then ns.StoneHUD:Refresh() end
+	if ns.ForeverGamepad then ns.ForeverGamepad:RequestRefresh() end
 end
 
 MicroMenu.OnSettingsUpdated = function(self)
@@ -516,6 +527,7 @@ end
 
 MicroMenu.OnCombatEnd = function(self)
 	if InCombatLockdown() then return end
+	if ns.API.IsGamepadUIEnabled() then self:UpdateGamepadMode(); return end
 	if ns.IsForever and not self:IsEnabled() then
 		self.needsInitialization, self.__foreverEnablePending = nil, nil
 		self:RestoreForeverMicroMenu()
@@ -576,6 +588,26 @@ MicroMenu.OnDisable = function(self)
 		self:RestoreForeverMicroMenu()
 	end
 end
+MicroMenu.UpdateGamepadMode = function(self)
+	if not ns.IsForever or InCombatLockdown() then return end
+	if ns.API.IsGamepadUIEnabled() then
+		if self.toggle then self.toggle:SetAttribute("diabolic-gamepad-hidden", true) end
+		if not self.gamepadSuspended then
+			self.gamepadSuspended = true
+			self:RestoreForeverMicroMenu()
+		end
+		if self.toggle then self.toggle:Hide() end
+		if self.bar then self.bar.inEditMode = nil; self.bar:Hide() end
+		if self.bindingOwner then ClearOverrideBindings(self.bindingOwner) end
+	elseif self.gamepadSuspended or self.gamepadInitializationPending then
+		self.gamepadSuspended, self.gamepadInitializationPending = nil, nil
+		if self.toggle then self.toggle:SetAttribute("diabolic-gamepad-hidden", false) end
+		if not self:IsEnabled() then return end
+		if not self.bar then self:InitializeMicroMenu() end
+		self:OnEnable()
+		if ns.LibEditMode and ns.LibEditMode.isEditing then self:ApplyEditModeState(true) end
+	end
+end
 MicroMenu.OnEnable = function(self)
 	if ns.IsForever then
 		if InCombatLockdown() then
@@ -583,7 +615,9 @@ MicroMenu.OnEnable = function(self)
 			self:RegisterEvent("PLAYER_REGEN_ENABLED", "OnCombatEnd")
 			return
 		end
+		if ns.API.IsGamepadUIEnabled() then self:UpdateGamepadMode(); return end
 		self.foreverMenuDisabled = nil
+		if self.toggle then self.toggle:SetAttribute("diabolic-gamepad-hidden", false) end
 		if self.nativeMenu then
 			if not self:IsHooked(self.nativeMenu, "Layout") then self:SecureHook(self.nativeMenu, "Layout", "UpdateLayout") end
 			if not self:IsHooked(self.nativeMenu, "SetParent") then self:SecureHook(self.nativeMenu, "SetParent", "DeferReclaimButtons") end

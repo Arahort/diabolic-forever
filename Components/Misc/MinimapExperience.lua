@@ -29,16 +29,33 @@ Experience.SetNativePresentationHidden = function(self, object, hidden)
 		self.originalAlpha[object] = nil
 	end
 end
+Experience.RequestNativeRefresh = function(self)
+	if self.nativeRefreshScheduled then return end
+	self.nativeRefreshScheduled = true
+	C_Timer.After(0, function()
+		self.nativeRefreshScheduled = nil
+		if self.stopped then self:SyncNativeBars() else self:Update() end
+	end)
+end
 Experience.SyncNativeBars = function(self)
 	if self.syncingNativeBars then return end
 	local manager = StatusTrackingBarManager
 	local info = StatusTrackingBarInfo
 	if not manager or not info then return end
 	self.syncingNativeBars = true
+	if not self.nativeHooks[manager] then
+		self.nativeHooks[manager] = true
+		-- Startup selection can finish after our own PLAYER_ENTERING_WORLD update.
+		hooksecurefunc(manager, "UpdateBarsShown", function() self:RequestNativeRefresh() end)
+	end
 	local xpIndex = info.BarsEnum.Experience
 	local honorIndex = info.BarsEnum.Honor
 	for _, container in ipairs(manager.barContainers or {}) do
 		local xp = container.bars and container.bars[xpIndex]
+		if xp and not self.nativeHooks[xp] then
+			self.nativeHooks[xp] = true
+			xp:HookScript("OnShow", function() self:RequestNativeRefresh() end)
+		end
 		self:SetNativePresentationHidden(xp, self.active)
 		local honor = container.bars and container.bars[honorIndex]
 		-- The native manager automatically selects Honor on entering a battleground.
@@ -287,8 +304,12 @@ Experience.OnInitialize = function(self)
 	Minimap:HookScript("OnSizeChanged", function() self:Update() end)
 	frame:Hide()
 end
+Experience.OnNativeLoaded = function(self, event, addon)
+	if addon == "Blizzard_StatusTrackingBar" then self:RequestNativeRefresh() end
+end
 Experience.OnEnable = function(self)
 	self.stopped = nil
+	self:RegisterEvent("ADDON_LOADED", "OnNativeLoaded")
 	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING", "ENABLE_XP_GAIN", "DISABLE_XP_GAIN", "PLAYER_MAX_LEVEL_UPDATE", "UPDATE_FACTION", "HONOR_XP_UPDATE", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
 		self:RegisterEvent(event, "Update")
 	end

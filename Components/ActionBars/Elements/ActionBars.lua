@@ -30,6 +30,7 @@ local RegisterCooldown = ns.Widgets.RegisterCooldown
 local SetObjectScale = ns.API.SetUnitFramesObjectScale
 local UIHider = ns.Hider
 local noop = ns.Noop
+local SIDE_PANEL_VISIBILITY = "[petbattle][possessbar][overridebar][vehicleui][@vehicle,exists]hide;show"
 
 -- Constants
 local playerClass = ns.PlayerClass
@@ -317,6 +318,7 @@ Bars.SpawnBars = function(self)
 	bar:UpdateStateDriver()
 
 	self.Bars.PrimaryActionBar = bar
+	if ns.IsForever then bar:Enable() end
 
 
 	-- Pet Battle Keybind Fixer
@@ -324,7 +326,7 @@ Bars.SpawnBars = function(self)
 	local buttons = bar.buttons
 	local controller = CreateFrame("Frame", nil, UIParent, "SecureHandlerStateTemplate")
 	controller:SetAttribute("_onstate-petbattle", string_format([[
-		if (newstate == "petbattle") then
+		if (newstate == "petbattle" and not self:GetAttribute("diabolic-gamepad-hidden")) then
 			b = b or table.new();
 			b[1], b[2], b[3], b[4], b[5], b[6] = "%s", "%s", "%s", "%s", "%s", "%s";
 			for i = 1,6 do
@@ -344,6 +346,7 @@ Bars.SpawnBars = function(self)
 		end
 	]], buttons[1]:GetName(), buttons[2]:GetName(), buttons[3]:GetName(), buttons[4]:GetName(), buttons[5]:GetName(), buttons[6]:GetName()))
 
+	if ns.IsForever then controller:SetAttribute("diabolic-gamepad-hidden", ns.API.IsGamepadUIEnabled()) end
 	RegisterStateDriver(controller, "petbattle", "[petbattle]petbattle;nopetbattle")
 
 	self.Bars.PrimaryActionBar.Controller = controller
@@ -351,6 +354,7 @@ Bars.SpawnBars = function(self)
 	self.Bars.PrimaryActionBar.Disable = function(self)
 		ns.ActionBar.Disable(self)
 		ClearOverrideBindings(self)
+		if ns.IsForever then ClearOverrideBindings(controller) end
 		UnregisterStateDriver(controller, "petbattle")
 	end
 
@@ -598,7 +602,8 @@ Bars.SpawnBars = function(self)
 
 		local name = ns.Prefix..(i == 1 and "Left" or "Right").."SmallBarToggleButton"
 
-		local toggle = SetObjectScale(CreateFrame("CheckButton", name, UIParent, "SecureHandlerClickTemplate"))
+		local template = ns.IsForever and "SecureHandlerClickTemplate,SecureHandlerStateTemplate" or "SecureHandlerClickTemplate"
+		local toggle = SetObjectScale(CreateFrame("CheckButton", name, UIParent, template))
 		self.ToggleButtons[i] = toggle
 		toggle:SetFrameStrata("HIGH")
 		toggle:RegisterForClicks("AnyUp")
@@ -630,6 +635,7 @@ Bars.SpawnBars = function(self)
 		-- Set initial disableAutoHide attribute from settings
 		toggle:SetAttribute("disableAutoHide", ns.db.char.actionbars.disableSidePanelAutoHide)
 		toggle:SetAttribute("_onclick", [[
+			if self:GetAttribute("diabolic-gamepad-hidden") then return end
 
 			local bar1 = self:GetFrameRef("Bar1");
 			local bar2 = self:GetFrameRef("Bar2");
@@ -732,7 +738,7 @@ Bars.SpawnBars = function(self)
 			if (not newstate) then
 				return
 			end
-			if (newstate == "hide") then
+			if (newstate == "hide" or self:GetAttribute("diabolic-gamepad-hidden")) then
 				self:Hide();
 			else
 				self:Show();
@@ -746,14 +752,17 @@ Bars.SpawnBars = function(self)
 		toggle:RegisterEvent("MODIFIER_STATE_CHANGED")
 		toggle:RegisterEvent("PLAYER_ENTERING_WORLD")
 
-		RegisterStateDriver(toggle, "state-vis", "[petbattle][possessbar][overridebar][vehicleui][@vehicle,exists]hide;show")
+		RegisterStateDriver(toggle, ns.IsForever and "vis" or "state-vis", ns.API.IsGamepadUIEnabled() and "hide" or SIDE_PANEL_VISIBILITY)
 
 	end
 
 	-- Key binding integration: map Bindings.xml keys directly to toggle buttons via C-level
 	local bindingOwner = CreateFrame("Frame")
+	self.SidePanelBindingOwner = bindingOwner
 	local function UpdateSidePanelBindings()
+		if InCombatLockdown() then return end
 		ClearOverrideBindings(bindingOwner)
+		if ns.API.IsGamepadUIEnabled() then return end
 		local sides = {
 			{ "DIABOLICUI3_TOGGLE_LEFT_PANEL", self.ToggleButtons[1]:GetName() },
 			{ "DIABOLICUI3_TOGGLE_RIGHT_PANEL", self.ToggleButtons[2]:GetName() }
@@ -767,6 +776,7 @@ Bars.SpawnBars = function(self)
 	bindingOwner:RegisterEvent("UPDATE_BINDINGS")
 	bindingOwner:RegisterEvent("PLAYER_ENTERING_WORLD")
 	bindingOwner:SetScript("OnEvent", UpdateSidePanelBindings)
+	self.UpdateSidePanelBindings = UpdateSidePanelBindings
 	-- Callback for sidePanelToggleAlpha setting change
 	Settings.SetOnValueChangedCallback("global_actionbars_sidePanelToggleAlpha", function()
 		for _, toggleBtn in ipairs(self.ToggleButtons) do
@@ -902,6 +912,46 @@ Bars.SpawnArtwork = function(self)
 	self.Artwork.RightBase = rightBase
 	self.Artwork.RightHighlight = rightHighlight
 	self.Artwork.RightGlowAG = rightAG
+	if ns.IsForever then
+		local leftCorner = scaffold:CreateTexture(nil, "BACKGROUND", nil, -6)
+		leftCorner:SetSize(177, 256)
+		leftCorner:SetPoint("BOTTOMLEFT", single, "BOTTOMLEFT", 0, 0)
+		leftCorner:SetTexCoord(0, 354/2048, 0, 1)
+		leftCorner:SetTexture(GetMedia("bars-single"))
+		leftCorner:SetAlpha(0)
+		local rightCorner = scaffold:CreateTexture(nil, "BACKGROUND", nil, -6)
+		rightCorner:SetSize(177, 256)
+		rightCorner:SetPoint("BOTTOMRIGHT", single, "BOTTOMRIGHT", 0, 0)
+		rightCorner:SetTexCoord(1694/2048, 1, 0, 1)
+		rightCorner:SetTexture(GetMedia("bars-single"))
+		rightCorner:SetAlpha(0)
+		self.Artwork.GamepadLeftCorner = leftCorner
+		self.Artwork.GamepadRightCorner = rightCorner
+		local leftEdge = scaffold:CreateTexture(nil, "BACKGROUND", nil, -5)
+		leftEdge:SetSize(12, 96)
+		leftEdge:SetPoint("BOTTOMRIGHT", leftCorner, "BOTTOMRIGHT", 0, 10)
+		leftEdge:SetTexCoord(1670/2048, 1694/2048, 300/512, 492/512)
+		leftEdge:SetTexture(GetMedia("bars-single"))
+		leftEdge:SetAlpha(0)
+		local rightEdge = scaffold:CreateTexture(nil, "BACKGROUND", nil, -5)
+		rightEdge:SetSize(12, 96)
+		rightEdge:SetPoint("BOTTOMLEFT", rightCorner, "BOTTOMLEFT", 0, 10)
+		rightEdge:SetTexCoord(354/2048, 378/2048, 300/512, 492/512)
+		rightEdge:SetTexture(GetMedia("bars-single"))
+		rightEdge:SetAlpha(0)
+		self.Artwork.GamepadLeftEdge = leftEdge
+		self.Artwork.GamepadRightEdge = rightEdge
+		local leftMask = scaffold:CreateMaskTexture(nil, "BACKGROUND")
+		leftMask:SetAllPoints(left)
+		leftMask:SetTexture(GetMedia("gamepad/corner-glow-mask-open", "png"))
+		local rightMask = scaffold:CreateMaskTexture(nil, "BACKGROUND")
+		rightMask:SetAllPoints(right)
+		rightMask:SetTexture(GetMedia("gamepad/corner-glow-mask-open", "png"))
+		for _, texture in ipairs({ left, leftBase, leftHighlight }) do texture:AddMaskTexture(leftMask) end
+		for _, texture in ipairs({ right, rightBase, rightHighlight }) do texture:AddMaskTexture(rightMask) end
+		self.Artwork.GamepadLeftGlowMask = leftMask
+		self.Artwork.GamepadRightGlowMask = rightMask
+	end
 	self.SpawnArtwork = nil
 
 	RegisterStateDriver(scaffold, "visibility", "[petbattle]hide;show")
@@ -1056,7 +1106,20 @@ Bars.UpdateArtwork = function(self)
 	end
 	local hasSecondary = ActionBars:HasSecondaryBar()
 	local hasThird = ActionBars:HasThirdBar()
-	if (hasSecondary and hasThird) then
+	local gamepad = ns.IsForever and ns.API.IsGamepadUIEnabled()
+	if self.Artwork.GamepadLeftCorner then
+		self.Artwork.GamepadLeftCorner:SetAlpha(gamepad and 1 or 0)
+		self.Artwork.GamepadRightCorner:SetAlpha(gamepad and 1 or 0)
+		self.Artwork.GamepadLeftEdge:SetAlpha(gamepad and 1 or 0)
+		self.Artwork.GamepadRightEdge:SetAlpha(gamepad and 1 or 0)
+		self.Artwork.GamepadLeftGlowMask:SetTexture(GetMedia(gamepad and "gamepad/corner-glow-mask-left" or "gamepad/corner-glow-mask-open", "png"))
+		self.Artwork.GamepadRightGlowMask:SetTexture(GetMedia(gamepad and "gamepad/corner-glow-mask-right" or "gamepad/corner-glow-mask-open", "png"))
+	end
+	if gamepad then
+		self.Artwork.Single:SetAlpha(0)
+		self.Artwork.Double:SetAlpha(0)
+		self.Artwork.Triple:SetAlpha(0)
+	elseif (hasSecondary and hasThird) then
 		self.Artwork.Single:SetAlpha(0)
 		self.Artwork.Double:SetAlpha(0)
 		self.Artwork.Triple:SetAlpha(1)
@@ -1083,6 +1146,48 @@ Bars.UpdateBindings = function(self)
 	end
 end
 
+Bars.UpdateGamepadMode = function(self)
+	if not ns.IsForever or InCombatLockdown() or not self.Bars then return end
+	local active = ns.API.IsGamepadUIEnabled()
+	local changed = self.gamepadMode ~= active
+	self.gamepadMode = active
+	for name, bar in pairs(self.Bars) do
+		local wasHidden = bar:GetAttribute("diabolic-gamepad-hidden")
+		bar:SetAttribute("diabolic-gamepad-hidden", active)
+		if wasHidden ~= active and bar.UpdateVisibilityDriver then
+			bar:Execute([[control:ChildUpdate("state", self:GetAttribute("state") or 0);]])
+		end
+		if name:match("^SmallActionBar") and active then
+			bar:Execute([[self:UnregisterAutoHide(); self:Hide();]])
+			bar:SetAlpha(1)
+		end
+		if bar.UpdateVisibilityDriver then bar:UpdateVisibilityDriver() end
+		if active then ClearOverrideBindings(bar) end
+	end
+	local primary = self.Bars.PrimaryActionBar
+	local controller = primary and primary.Controller
+	if controller then
+		controller:SetAttribute("diabolic-gamepad-hidden", active)
+		if active then
+			ClearOverrideBindings(controller)
+		elseif changed and primary:IsEnabled() then
+			UnregisterStateDriver(controller, "petbattle")
+			controller:SetAttribute("state-petbattle", nil)
+			RegisterStateDriver(controller, "petbattle", "[petbattle]petbattle;nopetbattle")
+		end
+	end
+	for _, toggle in ipairs(self.ToggleButtons or {}) do
+		toggle:SetAttribute("diabolic-gamepad-hidden", active)
+		if active then toggle:SetChecked(false); toggle:Hide() end
+		RegisterStateDriver(toggle, "vis", active and "hide" or SIDE_PANEL_VISIBILITY)
+	end
+	if self.Artwork then
+		RegisterStateDriver(self.Artwork, "visibility", "[petbattle]hide;show")
+		self:UpdateArtwork()
+	end
+	if self.UpdateSidePanelBindings then self:UpdateSidePanelBindings() end
+	self:UpdateBindings()
+end
 Bars.UpdateSettings = function(self, event)
 	if (not self.Bars) then
 		return
@@ -1259,6 +1364,13 @@ Bars.UpdateArtworkStyle = function(self)
 	for key, asset in pairs({ Single = "bars-single", Double = "bars-double", Triple = "bars-triple" }) do
 		artwork[key]:SetTexture(isStone and GetMedia("arahort-stone/"..asset, "png") or GetMedia(asset))
 	end
+	if artwork.GamepadLeftCorner then
+		local texture = isStone and GetMedia("arahort-stone/bars-single", "png") or GetMedia("bars-single")
+		artwork.GamepadLeftCorner:SetTexture(texture)
+		artwork.GamepadRightCorner:SetTexture(texture)
+		artwork.GamepadLeftEdge:SetTexture(texture)
+		artwork.GamepadRightEdge:SetTexture(texture)
+	end
 	for name, bar in pairs(self.Bars or {}) do
 		if name:match("^SmallActionBar") and bar.Backdrop then
 			bar.Backdrop:SetTexture(GetMedia("bars-floater"))
@@ -1302,4 +1414,5 @@ Bars.OnEnable = function(self)
 		ns:Fire("ActionBars_Forever_Ready")
 	end
 	if ns.StoneHUD then ns.StoneHUD:RequestRefresh() end
+	if ns.ForeverGamepad then ns.ForeverGamepad:RequestRefresh() end
 end
